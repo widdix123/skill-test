@@ -14,7 +14,7 @@
 }
 
 # site block, listens on the $PORT environment variable, automatically assigned by railway
-:{$PORT:3000} {
+:80 {
 	# access logs
 	log {
 		format json # set access log format to json mode
@@ -28,6 +28,7 @@
 
 	# enable gzipping responses
 	encode gzip
+
 
 	# serve files from 'dist'
 	file_server

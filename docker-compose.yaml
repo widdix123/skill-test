@@ -1,0 +1,80 @@
+version: "3.9"
+
+networks:
+  internal:
+    driver: bridge
+    internal: true
+  public:
+    driver: bridge
+
+volumes:
+  postgres_data:
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./seed_db:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "${POSTGRES_PORT}:5432" # optional, can remove in production
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - internal
+
+  backend:
+    build:
+      context: ./backend
+      target: runtime
+    container_name: backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: ${PORT}
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      JWT_ACCESS_TOKEN_SECRET: ${JWT_ACCESS_TOKEN_SECRET}
+      JWT_REFRESH_TOKEN_SECRET: ${JWT_REFRESH_TOKEN_SECRET}
+      CSRF_TOKEN_SECRET: ${CSRF_TOKEN_SECRET}
+      EMAIL_VERIFICATION_TOKEN_SECRET: ${EMAIL_VERIFICATION_TOKEN_SECRET}
+      PASSWORD_SETUP_TOKEN_SECRET: ${PASSWORD_SETUP_TOKEN_SECRET}
+      RESEND_API_KEY: ${RESEND_API_KEY}
+      MAIL_FROM_USER: ${MAIL_FROM_USER}
+      UI_URL: ${UI_URL}
+      API_URL: ${API_URL}
+      COOKIE_DOMAIN: ${COOKIE_DOMAIN}
+    ports:
+      - "${PORT}:5007"
+    restart: unless-stopped
+    networks:
+      - internal
+      - public
+
+  frontend:
+    build:
+      context: ./frontend
+      target: production
+    container_name: frontend
+    depends_on:
+      - backend
+    environment:
+      VITE_API_BASE_URL: http://backend:${PORT}
+      PORT: ${FRONTEND_PORT}
+    ports:
+      #- "${FRONTEND_PORT}:80"
+      - "80:80"
+    restart: unless-stopped
+    networks:
+      - public
+
